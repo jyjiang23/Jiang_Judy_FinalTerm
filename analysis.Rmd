@@ -10,22 +10,62 @@ output:
 knitr::opts_chunk$set(echo = TRUE)
 ```
 
-## R Markdown
+# Assignment
+## Part 1: Data import, dimensions, and summaries (5 points)
 
-This is an R Markdown document. Markdown is a simple formatting syntax for authoring HTML, PDF, and MS Word documents. For more details on using R Markdown see <http://rmarkdown.rstudio.com>.
+Read `data/data.csv` and `data/labels.csv`. Use the sample IDs to confirm that
+the files refer to the same samples and align labels to expression rows. Stop
+with an informative error if IDs are missing, duplicated, or mismatched; do not
+assume the rows already occur in matching order.
 
-When you click the **Knit** button a document will be generated that includes both content as well as the output of any embedded R code chunks within the document. You can embed an R code chunk like this:
+```{r, results='hide'}
+#Read data sets
+data <-read.csv("data/data.csv", row.names = 1)
+labels <- read.csv("data/labels.csv", row.names = 1)
 
-```{r cars}
-summary(cars)
+# Check that both data sets contain the same sample IDs, reorders labels to match, and checks identical order.
+setequal(rownames(data), rownames(labels))
+labels <- labels[rownames(data), , drop = FALSE]
+identical(rownames(data), rownames(labels))
 ```
 
-## Including Plots
+Use `dim()`, `str()`, and appropriate summary functions to report the number of
+samples, expression features, cancer types, missing expression values, and
+missing labels. Confirm that expression measurements are numeric. Save a table of
+sample counts by cancer type to `results/cancer_sample_counts.csv`.
 
-You can also embed plots, for example:
+```{r, results= 'hide'}
+dim(data)
+str(data)
 
-```{r pressure, echo=FALSE}
-plot(pressure)
+dim(labels)
+str(labels)
 ```
 
-Note that the `echo = FALSE` parameter was added to the code chunk to prevent printing of the R code that generated the plot.
+```{r}
+#Number of samples.
+nrow(data)
+#Number of expression features.
+ncol(data)
+
+#Cancer types
+unique(labels[[1]])
+```
+
+```{r}
+#Check for missing expression values and labels.
+sum(colSums(is.na(data)))
+sum(colSums(is.na(labels)))
+
+#Check that expression measurements are true
+feature_names <- names(data)
+all(vapply(data[feature_names], is.numeric, logical(1)))
+```
+```{r}
+#Sample counts by cancer type
+cancer_sample_counts <- table(labels[[1]])
+
+```
+
+
+
