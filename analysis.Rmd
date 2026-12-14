@@ -64,8 +64,98 @@ all(vapply(data[feature_names], is.numeric, logical(1)))
 ```{r}
 #Sample counts by cancer type
 cancer_sample_counts <- table(labels[[1]])
+df_cancer_sample_counts <- data.frame(cancer_sample_counts)
+colnames(df_cancer_sample_counts) <- c("Cancer Type", "Sample Count")
 
+write.csv(df_cancer_sample_counts, file = "results/cancer_sample_counts.csv", row.names = FALSE)
 ```
 
+
+## Part 2: Visualizations with ggplot2 and PCA (15 points)
+Use ggplot2 for all requested figures. Select the expression features with the largest variances without using cancer
+labels to rank features.
+
+2.1 Scatter plot of two variable features (4 points)
+
+Plot the highest-variance feature on the x-axis and the second-highest-variance feature on the y-axis. Color points by cancer type. Add an informative title, labeled axes using the feature names, a readable legend, and theme_minimal(). Save the plot to figures/top_two_variable_genes.pdf and display it in the knitted HTML.
+
+Describe visible separation or overlap without making causal or clinical claims.
+```{r}
+library(ggplot2)
+
+variance <- apply(data, 2, var)
+sorted_variance <- sort(variance, decreasing = TRUE)
+
+high_var <- names(sorted_variance)[1]
+cat("Highest variance:", (names(sorted_variance)[1]))
+sec_high_var <- names(sorted_variance)[2]
+cat("Second highest variance:", (names(sorted_variance)[1]))
+
+#Scatter plot of top two variable genes
+toptwo_plot <- ggplot(data, aes(.data[[high_var]], .data[[sec_high_var]], color = labels$Class)) +
+  geom_point(alpha = 0.7) +
+  labs(title = "Highest Variance Gene vs Second Highest Variance Gene",
+       x = "Highest Variance Gene: gene_9176 ", 
+       y = "Second Highest Variance Gene: gene_9175",
+       color = "Cancer Type") +
+  theme_minimal()
+toptwo_plot
+
+dir.create("figures", showWarnings = FALSE)
+ggsave("figures/top_two_variable_genes.pdf", plot = toptwo_plot, width = 7, height = 5)
+```
+[paragraph]
+PRAD samples separate distinctly into the upper-right quadrant, exhibiting consistently high expression values for both gene_9176 (around 14–21) and gene_9175 (around 14–18, with one sample near 9) compared to all other tumor types. In contrast, BRCA, COAD, KIRC, and LUAD cluster together in the lower-left region (below ~12 on both axes) with substantial overlap among the four groups, though LUAD samples tend to sit closer to zero on gene_9176 while COAD samples lie mostly along the lower edge near zero on gene_9175. These patterns describe statistical distributions in the dataset only and do not imply biological causation or clinical utility.
+
+2.2 Two-dimensional PCA plot (7 points)
+
+Select the 50 highest-variance features across all samples, center and scale them, and use prcomp() to calculate principal components. Plot the first two components with ggplot2, coloring samples by cancer type. Include axis labels that show the percentage of variance explained by PC1 and PC2, an informative title, and theme_minimal(). Save the plot to figures/pca_cancer_types.pdf and display it in the HTML.
+
+Report the variance explained by each of the first two components and describe which cancer types appear separated or overlapping. PCA is an exploratory projection; do not treat the plot as a predictive test.
+```{r}
+
+top_fifty <- order(variance, decreasing = TRUE)[1:50]
+
+#PCA Set-up
+topfiftypca <- prcomp(
+  data[, top_fifty],
+  center = TRUE,
+  scale. = TRUE
+)
+
+#Plotting data frame
+topfiftypca_df <- as.data.frame(topfiftypca$x)
+topfiftypca_df$cancerclass <- labels$Class
+
+#Percentage variance explained
+var_exp <- 100 * topfiftypca$sdev^2 / sum(topfiftypca$sdev^2)
+
+#PCA Plot
+topfiftypca_plot <-ggplot(topfiftypca_df, aes(PC1, PC2, color = cancerclass)) +
+  geom_point(size = 2, alpha = 0.8) +
+  labs(
+    title = "50 Highest-Variance Genes by Cancer Type",
+    x = sprintf("PC1 (%.1f%%)", var_exp[1]),
+    y = sprintf("PC2 (%.1f%%)", var_exp[2]),
+    color = "Cancer Type"
+  ) +
+  theme_minimal()
+topfiftypca_plot 
+
+dir.create("figures", showWarnings = FALSE)
+ggsave("figures/pca_cancer_types.pdf", plot = topfiftypca_plot, width = 7, height = 5)
+```
+[paragraph]
+Report the variance explained by each of the first two components and describe which cancer types appear separated or overlapping. PCA is an exploratory projection; do not treat the plot as a predictive test.
+
+
+2.3 Distribution of one feature (4 points)
+
+Create a box plot of the highest-variance feature grouped by cancer type. Include an informative title, labeled axes,
+and theme_minimal(). Save it to figures/variable_gene_by_cancer.pdf and display it in the HTML. Describe
+one visible difference or overlap.
+```{r}
+
+```
 
 
