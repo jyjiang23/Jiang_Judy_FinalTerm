@@ -75,7 +75,7 @@ write.csv(df_cancer_sample_counts, file = "results/cancer_sample_counts.csv", ro
 Use ggplot2 for all requested figures. Select the expression features with the largest variances without using cancer
 labels to rank features.
 
-2.1 Scatter plot of two variable features (4 points)
+### 2.1 Scatter plot of two variable features (4 points)
 
 Plot the highest-variance feature on the x-axis and the second-highest-variance feature on the y-axis. Color points by cancer type. Add an informative title, labeled axes using the feature names, a readable legend, and theme_minimal(). Save the plot to figures/top_two_variable_genes.pdf and display it in the knitted HTML.
 
@@ -93,7 +93,7 @@ cat("Second highest variance:", (names(sorted_variance)[1]))
 
 #Scatter plot of top two variable genes
 toptwo_plot <- ggplot(data, aes(.data[[high_var]], .data[[sec_high_var]], color = labels$Class)) +
-  geom_point(alpha = 0.7) +
+  geom_point(alpha = 0.4) +
   labs(title = "Highest Variance Gene vs Second Highest Variance Gene",
        x = "Highest Variance Gene: gene_9176 ", 
        y = "Second Highest Variance Gene: gene_9175",
@@ -102,12 +102,13 @@ toptwo_plot <- ggplot(data, aes(.data[[high_var]], .data[[sec_high_var]], color 
 toptwo_plot
 
 dir.create("figures", showWarnings = FALSE)
-ggsave("figures/top_two_variable_genes.pdf", plot = toptwo_plot, width = 7, height = 5)
+ggsave("figures/top_two_variable_genes.pdf", plot = toptwo_plot, width = 8, height = 6)
 ```
-[paragraph]
-PRAD samples separate distinctly into the upper-right quadrant, exhibiting consistently high expression values for both gene_9176 (around 14–21) and gene_9175 (around 14–18, with one sample near 9) compared to all other tumor types. In contrast, BRCA, COAD, KIRC, and LUAD cluster together in the lower-left region (below ~12 on both axes) with substantial overlap among the four groups, though LUAD samples tend to sit closer to zero on gene_9176 while COAD samples lie mostly along the lower edge near zero on gene_9175. These patterns describe statistical distributions in the dataset only and do not imply biological causation or clinical utility.
 
-2.2 Two-dimensional PCA plot (7 points)
+On the graph, you can see a distinct seperation of PRAD from the other cancer types. The points for PRAD are located in the upper right side, illustrating that PRAD is highly expressed in both genes (~15-20 for
+gene_9176 and gene_9175). The other cancer types are clustered in the lower left side. In increasing expression levels, we see LUAD, KIRC, COAD, BRCA. 
+
+### 2.2 Two-dimensional PCA plot (7 points)
 
 Select the 50 highest-variance features across all samples, center and scale them, and use prcomp() to calculate principal components. Plot the first two components with ggplot2, coloring samples by cancer type. Include axis labels that show the percentage of variance explained by PC1 and PC2, an informative title, and theme_minimal(). Save the plot to figures/pca_cancer_types.pdf and display it in the HTML.
 
@@ -134,7 +135,7 @@ var_exp <- 100 * topfiftypca$sdev^2 / sum(topfiftypca$sdev^2)
 topfiftypca_plot <-ggplot(topfiftypca_df, aes(PC1, PC2, color = cancerclass)) +
   geom_point(size = 2, alpha = 0.8) +
   labs(
-    title = "50 Highest-Variance Genes by Cancer Type",
+    title = "Fifty Highest-Variance Genes by Cancer Type",
     x = sprintf("PC1 (%.1f%%)", var_exp[1]),
     y = sprintf("PC2 (%.1f%%)", var_exp[2]),
     color = "Cancer Type"
@@ -143,19 +144,117 @@ topfiftypca_plot <-ggplot(topfiftypca_df, aes(PC1, PC2, color = cancerclass)) +
 topfiftypca_plot 
 
 dir.create("figures", showWarnings = FALSE)
-ggsave("figures/pca_cancer_types.pdf", plot = topfiftypca_plot, width = 7, height = 5)
+ggsave("figures/pca_cancer_types.pdf", plot = topfiftypca_plot, width = 8, height = 6)
 ```
-[paragraph]
-Report the variance explained by each of the first two components and describe which cancer types appear separated or overlapping. PCA is an exploratory projection; do not treat the plot as a predictive test.
 
+On the PCA plot, PC1 represents 29.5% variance while PC2 represents 24.9% of the data set. Given this, 
+we see two distinct clusters, PRAD (left) and KIRC (right) on the PC1 axis, where separation indicates
+variation between these two cancer types in our data set. For the other cancer types, we see a cluster of COAD, LAUD, and BRCA in the middle of PC1. COAD is seen to be overlapping with LUAD, and LUAD is seen to
+be overlapping with BRCA. 
 
-2.3 Distribution of one feature (4 points)
+### 2.3 Distribution of one feature (4 points)
 
 Create a box plot of the highest-variance feature grouped by cancer type. Include an informative title, labeled axes,
 and theme_minimal(). Save it to figures/variable_gene_by_cancer.pdf and display it in the HTML. Describe
 one visible difference or overlap.
 ```{r}
 
+var_cancertype_box <- ggplot(data, aes(x = labels$Class, y = .data[[high_var]], fill = labels$Class)) +
+  geom_boxplot() +
+  labs (
+    title = ("Expression of Highest-Variance Gene by Cancer Type: gene_9176"),
+    x = "Cancer Type",
+    y = "Expression of gene_9176",
+    fill = "Cancer Type"
+  ) +
+  theme_minimal() 
+
+var_cancertype_box
+
+dir.create("figures", showWarnings = FALSE)
+ggsave("figures/variable_gene_by_cancer.pdf", plot = var_cancertype_box, width = 8, height = 6)
 ```
 
+From the boxplot, PRAD is highly expressed, followed by COAD, BRCA, KIRC, and LUAD. KIRC and LUAD
+seem to show a similar spread of data. 
+
+## Part 3: Functions, conditionals, loops, filtering, and grouping (10 points)
+
+### 3.1 Write and test a function (4 points)
+
+Write `expression_category(x)` for one numeric expression value. Use `if`/`else`
+logic to return:
+
+| Expression value | Return value |
+|------------------|--------------|
+| Missing numeric value | `NA_character_` |
+| `0 <= x < 5` | `"low"` |
+| `5 <= x < 10` | `"medium"` |
+| `x >= 10` | `"high"` |
+
+Reject non-numeric, non-finite, negative, or non-scalar inputs with `stop()` and
+an informative message. Include executable checks at 0, 4.99, 5, 9.99, 10, 20,
+and `NA_real_`. Also check that `-1`, `Inf`, `"five"`, and `c(1, 2)` produce
+errors without stopping the knit.
+```{r, error = TRUE}
+expression_category <- function(x) {
+  if (!is.numeric(x)) {
+    stop(paste("Error:", x, "is not numeric"))
+  }
+  
+  if (!is.finite(x)) {
+    stop(paste("Error:", x, "is not finite"))
+  }
+  
+  if (x < 0){
+    stop(paste("Error:", x, "is negative:"))
+  }
+  
+  if (length(x) != 1){
+    stop(paste("Error:", x,"is non-scalar"))
+  }
+  if (x < 5) {
+    return("low")
+  } else if (x < 10){
+    return("medium")
+  } else if (x > 10){
+    return("high")
+  }
+}
+
+expression_category(0)
+expression_category(4.99)
+expression_category(5)
+expression_category(9.99)
+expression_category(10)
+expression_category(20)
+
+expression_category(NA_real_)
+expression_category(-1)
+expression_category(Inf)
+expression_category("five")
+expression_category(c(1, 2))
+```
+
+### 3.2 Apply the function and filter samples (3 points)
+
+Use a `for` loop to classify the expression values of the highest-variance
+feature for each samples. Add the results as an `expression_category` column.
+Use a conditional filter to select samples in the `"high"` category. Save the
+selected sample ID, cancer type, expression value, and category to
+`results/high_expression_samples.csv`.
+```{r}
+
+```
+
+### 3.3 Group and summarize (3 points)
+
+Create a cancer-type-by-expression-category count table using the loop results.
+Include all 15 cancer-type/category combinations, including zero counts, and
+save it to `results/expression_category_counts.csv`. Report the overall counts
+in the three categories and explain why the cutoffs are programming rules rather
+than validated biological or clinical boundaries.
+```{r}
+
+```
 
