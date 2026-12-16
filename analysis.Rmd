@@ -428,6 +428,8 @@ rawvfiltered_df
 dir.create("results", showWarnings = FALSE)
 write.csv(rawvfiltered_df, "results/knn_raw_vs_filtered_metrics.csv", row.names = FALSE)
 ```
+The raw and filter data must use the same split for a fair comparison and to
+reduce variability. A limitation of using this single train/test evaluation is that the model was trained on only 70% of the data, which was randomly selected. If another set was chosen, the results could vary. 
 
 ### 4.3 Visualize and interpret the kNN clusters (2 points)
 Please plot the kNN classifications using PCA of raw predicted, actual predicted, and actual cancer types.
@@ -435,6 +437,49 @@ Use `patchwork` to combine the PCA plots.
 
 ```{r}
 
+library(patchwork)
 
+all_pca <- prcomp(
+  data[, apply(data, 2, sd) > 0],
+  center = TRUE,
+  scale. = TRUE
+)
+
+all_pca_df <- as.data.frame(all_pca$x)
+all_pca_df$cancerclass <- labels$Class
+
+plot_df <- all_pca_df[rownames(test_data), c("PC1", "PC2")]
+
+plot_df$Raw_predicted <- pred_raw
+plot_df$Actual_predicted <- pred_filtered
+plot_df$Actual_cancer_types <- test_labels
+
+raw_pca <- ggplot(plot_df, aes(x = PC1, y = PC2, color = Raw_predicted)) +
+  geom_point(size = 2, alpha = 0.8) +
+  labs(
+    title = "Raw k-NN", 
+    color = "Cancer Type") +
+  theme_classic()
+
+actual_pred_pca <- ggplot(plot_df, aes(x = PC1, y = PC2, color = Actual_predicted)) +
+  geom_point(size = 2, alpha = 0.8) +
+  labs(
+    title = "Actual k-NN", 
+    color = "Cancer Type") +
+  theme_classic()
+
+actual_cancer_pca <- ggplot(plot_df, aes(x = PC1, y = PC2, color = Actual_cancer_types)) +
+  geom_point(size = 2, alpha = 0.8) +
+  labs(
+    title = "Cancer Type k-NN", 
+    color = "Cancer Type") +
+  theme_classic()
+
+
+combined_pca <- (raw_pca + actual_pred_pca + actual_cancer_pca)
+  plot_layout(guides = "collect") &
+  theme(legend.position = "bottom")
+
+combined_pca
 ```
 
