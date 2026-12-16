@@ -622,6 +622,37 @@ highest-variance feature for each samples. Add the results as an
 select samples in the <code>&quot;high&quot;</code> category. Save the selected
 sample ID, cancer type, expression value, and category to
 <code>results/high_expression_samples.csv</code>.</p>
+<pre class="r"><code>library(dplyr)</code></pre>
+<pre><code>## 
+## Attaching package: &#39;dplyr&#39;</code></pre>
+<pre><code>## The following objects are masked from &#39;package:stats&#39;:
+## 
+##     filter, lag</code></pre>
+<pre><code>## The following objects are masked from &#39;package:base&#39;:
+## 
+##     intersect, setdiff, setequal, union</code></pre>
+<pre class="r"><code>data_copy &lt;- data
+
+data_copy &lt;- data_copy %&gt;%
+  mutate(cancer_type = labels$Class)
+
+for (sample in 1:nrow(data)) {
+  fil &lt;- data[sample, high_var]
+  data_copy$expression_category[sample] &lt;- expression_category(fil)
+  }
+  
+highdata_copy &lt;- data_copy[data_copy$expression_category == &quot;high&quot;, ]
+
+
+highexp_samples &lt;- data.frame(
+  sample_id = rownames(highdata_copy),
+  cancer_type = highdata_copy$cancer_type,
+  expression_value = highdata_copy[[high_var]],
+  expression_category = highdata_copy$expression_category
+)
+
+dir.create(&quot;results&quot;, showWarnings = FALSE)
+write.csv(highexp_samples, &quot;results/high_expression_samples.csv&quot;, row.names = FALSE)</code></pre>
 </div>
 <div id="group-and-summarize-3-points" class="section level3">
 <h3>3.3 Group and summarize (3 points)</h3>
@@ -632,6 +663,190 @@ including zero counts, and save it to
 counts in the three categories and explain why the cutoffs are
 programming rules rather than validated biological or clinical
 boundaries.</p>
+<pre class="r"><code>expcat_table &lt;- table(
+    cancer_type = data_copy$cancer_type,
+    expression_category = data_copy$expression_category
+  )
+
+df_expcat_table &lt;- data.frame(expcat_table)
+df_expcat_table</code></pre>
+<pre><code>##    cancer_type expression_category Freq
+## 1         BRCA                high    3
+## 2         COAD                high    0
+## 3         KIRC                high    0
+## 4         LUAD                high    0
+## 5         PRAD                high  136
+## 6         BRCA                 low  283
+## 7         COAD                 low   67
+## 8         KIRC                 low  143
+## 9         LUAD                 low  140
+## 10        PRAD                 low    0
+## 11        BRCA              medium   14
+## 12        COAD              medium   11
+## 13        KIRC              medium    3
+## 14        LUAD              medium    1
+## 15        PRAD              medium    0</code></pre>
+<pre class="r"><code>dir.create(&quot;results&quot;, showWarnings = FALSE)
+write.csv(df_expcat_table, &quot;results/expression_category_counts.csv&quot;, row.names = FALSE)
+
+colSums(expcat_table)</code></pre>
+<pre><code>##   high    low medium 
+##    139    633     29</code></pre>
+<p>There were 139 samples for high, 633 samples for low, and 29 samples
+for medium. Since we defined a fixed threshold range for expression
+levels, our categorization strictly adheres to those conditions and does
+not account for exceptions or individual variations. As a result, these
+cutoffs are not biologically or clinically representative.</p>
+</div>
+</div>
+<div id="part-4-k-nn-classification-with-raw-vs.-filtered-data-15-points" class="section level2">
+<h2>Part 4: k-NN classification with raw vs. filtered data (15
+points)</h2>
+<p>For this assignment, <strong>raw</strong> means all expression
+features in <code>data.csv</code> before feature filtering; it does not
+mean raw sequencing counts. <strong>Filtered</strong> means the 50
+highest-variance features. Do not use sample IDs or cancer labels as
+expression features.</p>
+<div id="shared-traintest-split-using-caret-3-points" class="section level3">
+<h3>4.1 Shared train/test split using <code>caret</code> (3 points)</h3>
+<p>Set <code>set.seed(42)</code>. Within each cancer type, randomly
+select 70% of samples for training, rounding down to a whole sample. Use
+the remaining samples for testing. Use this same split for both k-NN
+analyses and report train/test counts by cancer type.</p>
+<pre class="r"><code>library(caret)</code></pre>
+<pre><code>## Warning: package &#39;caret&#39; was built under R version 4.5.2</code></pre>
+<pre><code>## Loading required package: lattice</code></pre>
+<pre class="r"><code>set.seed(42)
+
+train_idx &lt;- createDataPartition(
+  labels$Class,
+  p = 0.7,
+  list = FALSE
+)
+
+#Split data
+train_data &lt;- data[train_idx,]
+test_data &lt;- data[-train_idx,]
+
+#Split cancer class labels
+train_labels &lt;- labels$Class[train_idx]
+test_labels  &lt;- labels$Class[-train_idx]
+
+#Report train/test counts by cancer types
+traintest_cancer &lt;- data.frame(
+  train = table(train_labels),
+  test = table(test_labels)
+)
+
+traintest_cancer</code></pre>
+<pre><code>##   train.train_labels train.Freq test.test_labels test.Freq
+## 1               BRCA        210             BRCA        90
+## 2               COAD         55             COAD        23
+## 3               KIRC        103             KIRC        43
+## 4               LUAD         99             LUAD        42
+## 5               PRAD         96             PRAD        40</code></pre>
+</div>
+<div id="k-nn-with-raw-and-filtered-features-10-points" class="section level3">
+<h3>4.2 k-NN with raw and filtered features (10 points)</h3>
+<p>Fit two <code>class::knn()</code> classifiers with
+<code>k = 5</code>:</p>
+<ol style="list-style-type: decimal">
+<li><strong>Raw:</strong> use all features with nonzero standard
+deviation in the training set. (5 points)</li>
+<li><strong>Filtered:</strong> select the 50 highest-variance features
+using training samples only. (5 points)</li>
+</ol>
+<p>For each model, calculate scaling means and standard deviations from
+training data only and use them to standardize both training and test
+data. Set <code>set.seed(42)</code> immediately before each
+<code>class::knn()</code> call.</p>
+<p>Save the accuracy for both models to
+<code>results/knn_raw_vs_filtered_metrics.csv</code>, including columns
+<code>Model</code>, <code>n_train</code>, <code>n_test</code>,
+<code>n_features</code>, <code>k</code>, and <code>accuracy</code>. Save
+both confusion tables to
+<code>results/knn_raw_vs_filtered_confusion.csv</code> with columns
+<code>Model</code>, <code>Actual</code>, <code>Predicted</code>, and
+<code>Freq</code>, including all 25 class combinations for each model.
+Explain why the raw and filtered models must use the same split, and
+identify one limitation of this single train/test evaluation.</p>
+<pre class="r"><code>#Raw
+train_means &lt;- colMeans(train_data)
+train_sds &lt;- apply(train_data, 2, sd)
+
+raw_features &lt;- names(train_sds[train_sds &gt; 0])
+
+train_raw &lt;- scale(
+  train_data[, raw_features],
+  center = train_means[raw_features],
+  scale = train_sds[raw_features]
+)
+
+test_raw &lt;- scale(
+  test_data[, raw_features],
+  center = train_means[raw_features],
+  scale = train_sds[raw_features]
+)
+
+set.seed(42)
+pred_raw &lt;- class::knn(
+  train = train_raw,
+  test = test_raw,
+  cl = train_labels,
+  k = 5
+)
+
+accuracy_raw &lt;- mean(pred_raw == test_labels)
+accuracy_raw</code></pre>
+<pre><code>## [1] 0.9957983</code></pre>
+<pre class="r"><code>#Filtered
+filtered_features &lt;- names(sort(-train_sds)[1:50])
+
+train_filtered &lt;- scale(
+  train_data[, filtered_features],
+  center = train_means[filtered_features],
+  scale = train_sds[filtered_features]
+)
+
+test_filtered &lt;- scale(
+  test_data[, filtered_features],
+  center = train_means[filtered_features],
+  scale = train_sds[filtered_features]
+)
+
+set.seed(42)
+pred_filtered &lt;- class::knn(
+  train = train_filtered,
+  test = test_filtered,
+  cl = train_labels,
+  k = 5
+)
+
+accuracy_filtered &lt;- mean(pred_filtered == test_labels)
+accuracy_filtered</code></pre>
+<pre><code>## [1] 1</code></pre>
+<pre class="r"><code>#Both models
+rawvfiltered_df &lt;- data.frame(
+  Model = c(&quot;Raw&quot;, &quot;Filtered&quot;),
+  n_train = nrow(train_data),
+  n_test = nrow(test_data),
+  n_features = c(length(raw_features), length(filtered_features)),
+  k = 5,
+  accuracy = c(accuracy_raw, accuracy_filtered)
+)
+
+rawvfiltered_df</code></pre>
+<pre><code>##      Model n_train n_test n_features k  accuracy
+## 1      Raw     563    238      20248 5 0.9957983
+## 2 Filtered     563    238         50 5 1.0000000</code></pre>
+<pre class="r"><code>dir.create(&quot;results&quot;, showWarnings = FALSE)
+write.csv(rawvfiltered_df, &quot;results/knn_raw_vs_filtered_metrics.csv&quot;, row.names = FALSE)</code></pre>
+</div>
+<div id="visualize-and-interpret-the-knn-clusters-2-points" class="section level3">
+<h3>4.3 Visualize and interpret the kNN clusters (2 points)</h3>
+<p>Please plot the kNN classifications using PCA of raw predicted,
+actual predicted, and actual cancer types. Use <code>patchwork</code> to
+combine the PCA plots.</p>
 </div>
 </div>
 </div>

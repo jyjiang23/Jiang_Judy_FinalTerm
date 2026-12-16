@@ -243,7 +243,32 @@ feature for each samples. Add the results as an `expression_category` column.
 Use a conditional filter to select samples in the `"high"` category. Save the
 selected sample ID, cancer type, expression value, and category to
 `results/high_expression_samples.csv`.
+
 ```{r}
+library(dplyr)
+
+data_copy <- data
+
+data_copy <- data_copy %>%
+  mutate(cancer_type = labels$Class)
+
+for (sample in 1:nrow(data)) {
+  fil <- data[sample, high_var]
+  data_copy$expression_category[sample] <- expression_category(fil)
+  }
+  
+highdata_copy <- data_copy[data_copy$expression_category == "high", ]
+
+
+highexp_samples <- data.frame(
+  sample_id = rownames(highdata_copy),
+  cancer_type = highdata_copy$cancer_type,
+  expression_value = highdata_copy[[high_var]],
+  expression_category = highdata_copy$expression_category
+)
+
+dir.create("results", showWarnings = FALSE)
+write.csv(highexp_samples, "results/high_expression_samples.csv", row.names = FALSE)
 
 ```
 
@@ -255,6 +280,161 @@ save it to `results/expression_category_counts.csv`. Report the overall counts
 in the three categories and explain why the cutoffs are programming rules rather
 than validated biological or clinical boundaries.
 ```{r}
+expcat_table <- table(
+    cancer_type = data_copy$cancer_type,
+    expression_category = data_copy$expression_category
+  )
+
+df_expcat_table <- data.frame(expcat_table)
+df_expcat_table
+
+dir.create("results", showWarnings = FALSE)
+write.csv(df_expcat_table, "results/expression_category_counts.csv", row.names = FALSE)
+
+colSums(expcat_table)
+```
+There were 139 samples for high, 633 samples for low, and 29 samples for medium. Since we defined a fixed threshold range for expression levels, our categorization strictly adheres to those conditions and does not account for exceptions or individual variations. As a result, these cutoffs are not biologically or clinically representative.
+
+## Part 4: k-NN classification with raw vs. filtered data (15 points)
+
+For this assignment, **raw** means all expression features in `data.csv` before
+feature filtering; it does not mean raw sequencing counts. **Filtered** means the
+50 highest-variance features. Do not use sample IDs or cancer labels as
+expression features.
+
+
+### 4.1 Shared train/test split using `caret` (3 points)
+
+Set `set.seed(42)`. Within each cancer type, randomly select 70% of samples for
+training, rounding down to a whole sample. Use the remaining samples for
+testing. Use this same split for both k-NN analyses and report train/test counts
+by cancer type.
+
+```{r}
+library(caret)
+set.seed(42)
+
+train_idx <- createDataPartition(
+  labels$Class,
+  p = 0.7,
+  list = FALSE
+)
+
+#Split data
+train_data <- data[train_idx,]
+test_data <- data[-train_idx,]
+
+#Split cancer class labels
+train_labels <- labels$Class[train_idx]
+test_labels  <- labels$Class[-train_idx]
+
+#Report train/test counts by cancer types
+traintest_cancer <- data.frame(
+  train = table(train_labels),
+  test = table(test_labels)
+)
+
+traintest_cancer
+```
+
+### 4.2 k-NN with raw and filtered features (10 points)
+
+Fit two `class::knn()` classifiers with `k = 5`:
+
+1. **Raw:** use all features with nonzero standard deviation in the training set. (5 points)
+2. **Filtered:** select the 50 highest-variance features using training samples
+   only. (5 points)
+
+For each model, calculate scaling means and standard deviations from training
+data only and use them to standardize both training and test data. Set
+`set.seed(42)` immediately before each `class::knn()` call. 
+
+Save the accuracy for both models to `results/knn_raw_vs_filtered_metrics.csv`, including columns
+`Model`, `n_train`, `n_test`, `n_features`, `k`, and `accuracy`. Save both
+confusion tables to `results/knn_raw_vs_filtered_confusion.csv` with columns
+`Model`, `Actual`, `Predicted`, and `Freq`, including all 25 class combinations
+for each model.
+Explain why the raw and filtered models must use the same split, and identify one limitation of this
+single train/test evaluation.
+
+```{r}
+#Raw
+train_means <- colMeans(train_data)
+train_sds <- apply(train_data, 2, sd)
+
+raw_features <- names(train_sds[train_sds > 0])
+
+train_raw <- scale(
+  train_data[, raw_features],
+  center = train_means[raw_features],
+  scale = train_sds[raw_features]
+)
+
+test_raw <- scale(
+  test_data[, raw_features],
+  center = train_means[raw_features],
+  scale = train_sds[raw_features]
+)
+
+set.seed(42)
+pred_raw <- class::knn(
+  train = train_raw,
+  test = test_raw,
+  cl = train_labels,
+  k = 5
+)
+
+accuracy_raw <- mean(pred_raw == test_labels)
+accuracy_raw
+
+#Filtered
+filtered_features <- names(sort(-train_sds)[1:50])
+
+train_filtered <- scale(
+  train_data[, filtered_features],
+  center = train_means[filtered_features],
+  scale = train_sds[filtered_features]
+)
+
+test_filtered <- scale(
+  test_data[, filtered_features],
+  center = train_means[filtered_features],
+  scale = train_sds[filtered_features]
+)
+
+set.seed(42)
+pred_filtered <- class::knn(
+  train = train_filtered,
+  test = test_filtered,
+  cl = train_labels,
+  k = 5
+)
+
+accuracy_filtered <- mean(pred_filtered == test_labels)
+accuracy_filtered
+
+#Both models
+rawvfiltered_df <- data.frame(
+  Model = c("Raw", "Filtered"),
+  n_train = nrow(train_data),
+  n_test = nrow(test_data),
+  n_features = c(length(raw_features), length(filtered_features)),
+  k = 5,
+  accuracy = c(accuracy_raw, accuracy_filtered)
+)
+
+rawvfiltered_df
+
+dir.create("results", showWarnings = FALSE)
+write.csv(rawvfiltered_df, "results/knn_raw_vs_filtered_metrics.csv", row.names = FALSE)
+```
+
+### 4.3 Visualize and interpret the kNN clusters (2 points)
+Please plot the kNN classifications using PCA of raw predicted, actual predicted, and actual cancer types.
+Use `patchwork` to combine the PCA plots.
+
+```{r}
+
 
 ```
 
