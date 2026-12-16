@@ -259,7 +259,6 @@ for (sample in 1:nrow(data)) {
   
 highdata_copy <- data_copy[data_copy$expression_category == "high", ]
 
-
 highexp_samples <- data.frame(
   sample_id = rownames(highdata_copy),
   cancer_type = highdata_copy$cancer_type,
@@ -427,6 +426,26 @@ rawvfiltered_df
 
 dir.create("results", showWarnings = FALSE)
 write.csv(rawvfiltered_df, "results/knn_raw_vs_filtered_metrics.csv", row.names = FALSE)
+
+#Confusion matrix
+raw_cm <- data.frame(table(
+  Actual = test_labels, 
+  Predicted = pred_raw))
+
+raw_cm$Model <- "Raw"
+
+filtered_cm <- data.frame(table(
+  Actual = test_labels, 
+  Predicted = pred_filtered))
+
+filtered_cm$Model <- "Filtered"
+
+confusion_df <- rbind(raw_cm, filtered_cm)[, c("Model", "Actual", "Predicted", "Freq")]
+
+confusion_df
+
+dir.create("results", showWarnings = FALSE)
+write.csv(confusion_df, "results/knn_raw_vs_filtered_confusion.csv", row.names = FALSE)
 ```
 The raw and filter data must use the same split for a fair comparison and to
 reduce variability. A limitation of using this single train/test evaluation is that the model was trained on only 70% of the data, which was randomly selected. If another set was chosen, the results could vary. 
@@ -481,5 +500,17 @@ combined_pca <- (raw_pca + actual_pred_pca + actual_cancer_pca)
   theme(legend.position = "bottom")
 
 combined_pca
+
+dir.create("results", showWarnings = FALSE)
+write.csv(df_expcat_table, "results/expression_category_counts.csv", row.names = FALSE)
 ```
 
+## Session Info
+```{r}
+dir.create("results", showWarnings = FALSE)
+writeLines(capture.output(sessionInfo()), "results/sessionInfo.txt")
+```
+
+Note: AI was used to troubleshoot Part 3.1 in allowing
+errors to show without stopping the knit. Included "{r, results='hide'}" to hide the
+results of errors when checking. Also was used to help create session info document.
