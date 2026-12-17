@@ -508,7 +508,7 @@ write.csv(df_expcat_table, "results/expression_category_counts.csv", row.names =
 ## Session Info
 ```{r}
 dir.create("results", showWarnings = FALSE)
-writeLines(capture.output(sessionInfo()), "results/sessionInfo.txt")
+capture.output(sessionInfo(), file = "results/sessionInfo.txt")
 ```
 
 Note: AI was used to troubleshoot Part 3.1 in allowing
